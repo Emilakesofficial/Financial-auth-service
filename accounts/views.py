@@ -427,56 +427,6 @@ def logout(request):
 
     return Response({'message': 'Logout successful'}, status=status.HTTP_200_OK)
 
-@api_view(['POST'])
-@permission_classes([AllowAny])
-def debug_login(request):
-    """
-    TEMPORARY DEBUG VIEW — REMOVE IN PRODUCTION
-    """
-    import traceback
-    from django.contrib.auth import authenticate
-    from accounts.services.security_service import SecurityService
-
-    email = request.data.get('email', '').lower()
-    password = request.data.get('password', '')
-
-    debug_info = {}
-
-    # Check 1: User exists
-    try:
-        from accounts.models import User
-        user = User.objects.get(email__iexact=email)
-        debug_info['user_found'] = True
-        debug_info['is_active'] = user.is_active
-        debug_info['is_verified'] = user.is_verified
-        debug_info['password_correct'] = user.check_password(password)
-        debug_info['stored_email'] = user.email
-        debug_info['input_email'] = email
-        debug_info['emails_match'] = user.email == email
-    except User.DoesNotExist:
-        debug_info['user_found'] = False
-        return Response({'debug': debug_info}, status=200)
-
-    # Check 2: Cache/lockout
-    is_locked, attempts, ttl = SecurityService.check_login_attempts(email)
-    debug_info['is_locked'] = is_locked
-    debug_info['attempts'] = attempts
-    debug_info['ttl'] = ttl
-
-    # Check 3: Authenticate
-    try:
-        auth_result = authenticate(request, username=email, password=password)
-        debug_info['authenticate_result'] = str(auth_result)
-    except Exception as e:
-        debug_info['authenticate_error'] = str(e)
-        debug_info['authenticate_traceback'] = traceback.format_exc()
-
-    # Check 4: Backends
-    from django.conf import settings
-    debug_info['backends'] = getattr(settings, 'AUTHENTICATION_BACKENDS', [])
-
-    return Response({'debug': debug_info}, status=200)
-
 @extend_schema(
     tags=['Authentication'],
     summary="Refresh Access Token",
